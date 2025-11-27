@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { fetchDocuments } from '../api'
+import { fetchDocuments, fileUrl } from '../api'
 
 export default function DocumentsView({ customerId }) {
   const [docs, setDocs] = useState([])
@@ -27,7 +27,7 @@ export default function DocumentsView({ customerId }) {
           <ul>
             {docs.map(d => (
               <li key={d.id}>
-                <strong>{d.name}</strong> — {new Date(d.uploadedDate).toLocaleString()} — <a href={d.url}>Download</a>
+                <strong>{d.name}</strong> — {new Date(d.uploadedDate).toLocaleString()} — <a href={fileUrl(d.url)} target="_blank" rel="noopener noreferrer">Download</a>
               </li>
             ))}
           </ul>
