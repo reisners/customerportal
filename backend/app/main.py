@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime
@@ -40,45 +41,14 @@ class Case(BaseModel):
     createdDate: datetime
     customerId: str
 
-# --- Simple in-memory stores (mocked persistence) ---
-documents_store = {
-    "1": [
-        Document(id="doc-1", name="Invoice Jan.pdf", uploadedDate=datetime(2025, 1, 31), url="/files/invoice-jan.pdf", customerId="1"),
-        Document(id="doc-2", name="Contract.pdf", uploadedDate=datetime(2024, 12, 15), url="/files/contract.pdf", customerId="1"),
-    ],
-    "2": [
-        Document(id="doc-3", name="Invoice Feb.pdf", uploadedDate=datetime(2025, 2, 28), url="/files/invoice-feb.pdf", customerId="2"),
-    ],
-}
-
-# local store for posted cases (for demonstration)
-local_cases_store: List[Case] = []
-
-# Mocked Salesforce backend store
-salesforce_cases_store: List[Case] = [
-    Case(
-        caseId="sf-1001",
-        subject="Login issue",
-        description="Cannot log in to portal",
-        type="Support",
-        status="Open",
-        createdDate=datetime(2025, 11, 1, 9, 30),
-        customerId="1",
-    ),
-    Case(
-        caseId="sf-1002",
-        subject="Billing question",
-        description="Clarify last invoice",
-        type="Billing",
-        status="Closed",
-        createdDate=datetime(2025, 10, 12, 14, 0),
-        customerId="2",
-    ),
-]
 
 # --- File-based mocks for Salesforce (customer 123) ---
 ROOT_DIR = Path(__file__).resolve().parents[2]
 MOCKS_DIR = ROOT_DIR / "mocks" / "salesforce"
+FILES_DIR = ROOT_DIR / "mocks" / "files"
+
+# Serve static files for document downloads under /files/* from mocks/files
+app.mount("/files", StaticFiles(directory=str(FILES_DIR)), name="files")
 
 # Files helpers
 
@@ -147,28 +117,18 @@ def _load_documents_from_file(customer_id: str) -> List[Document]:
 # --- Routes ---
 @app.get("/customer/{customer_id}/documents", response_model=List[Document])
 async def get_documents(customer_id: str):
-    # For customer 123, read from file-based mocks under mocks/salesforce
-    if customer_id == "123":
-        return _load_documents_from_file(customer_id)
-    return documents_store.get(customer_id, [])
+    # Read documents from file-based mocks under mocks/salesforce for all customers
+    return _load_documents_from_file(customer_id)
 
 @app.get("/customer/{customer_id}/cases", response_model=List[Case])
 async def get_cases(customer_id: str):
-    # For customer 123, read from file-based mocks under mocks/salesforce
-    if customer_id == "123":
-        return _load_cases_from_file(customer_id)
-    # Otherwise, return from mocked in-memory Salesforce store
-    cases = [c for c in salesforce_cases_store if c.customerId == customer_id]
-    return cases
+    # Read cases from file-based mocks under mocks/salesforce for all customers
+    return _load_cases_from_file(customer_id)
 
 def _generate_sf_case_id(customer_id: str) -> str:
-    # Determine next sequential sf-<number> based on existing cases for the customer
-    if customer_id == "123":
-        existing_cases = _load_cases_from_file(customer_id)
-        start = 2000
-    else:
-        existing_cases = [c for c in salesforce_cases_store if c.customerId == customer_id]
-        start = 1000
+    # Determine next sequential sf-<number> based on existing cases for the customer from file
+    existing_cases = _load_cases_from_file(customer_id)
+    start = 1000
     nums = []
     for c in existing_cases:
         cid = c.caseId
@@ -195,17 +155,10 @@ async def create_case(customer_id: str, payload: CaseIn):
         createdDate=datetime.utcnow(),
         customerId=customer_id,
     )
-    # Store locally
-    local_cases_store.append(new_case)
-
-    # Forward to mocked Salesforce backend
-    if customer_id == "123":
-        existing = _load_cases_from_file(customer_id)
-        existing.append(new_case)
-        _save_cases_to_file(customer_id, existing)
-    else:
-        # In-memory for all other customers
-        salesforce_cases_store.append(new_case)
+    # Persist to mocked Salesforce backend (file-based for all customers)
+    existing = _load_cases_from_file(customer_id)
+    existing.append(new_case)
+    _save_cases_to_file(customer_id, existing)
 
     return new_case
 
