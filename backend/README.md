@@ -19,8 +19,9 @@ API Endpoints:
 - POST /customer/{id}/cases
 
 Notes:
-- Data is stored in-memory for this mock except for customer 123 where some data is file-backed.
-- For customer id 123:
-  - Cases are persisted to mocks/salesforce/cases_123.json. GET /customer/123/cases reads from this file; POST /customer/123/cases appends to it.
-  - Documents are read from mocks/salesforce/documents_123.json. GET /customer/123/documents reads from this file.
+- Data is file-backed for all customers. The backend reads from and writes to JSON files under mocks/salesforce using the pattern:
+  - Documents: mocks/salesforce/documents_<customerId>.json
+  - Cases: mocks/salesforce/cases_<customerId>.json
+- Static files download: /files/* is served directly by the backend from the local folder mocks/files. Put your PDFs there and reference them with URLs like "/files/your-file.pdf" in the documents JSON.
+- If a file does not exist or cannot be parsed, the backend returns an empty list for GET endpoints and will create/update the file on POST /customer/{id}/cases.
 - CORS is enabled for all origins for local development.
